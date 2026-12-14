@@ -1,0 +1,84 @@
+"""Command-line argument validation and reporting."""
+
+import argparse
+import os
+import sys
+from collections.abc import Sequence
+from concurrent.futures.process import BrokenProcessPool
+from pathlib import Path
+
+from PIL import Image, features
+
+from .batch import BatchReport, run_batch
+from .processor import ProcessingOptions, load_png_watermark
+
+
+def _watermark_option(value: str | None) -> Path | str | None:
+    if value is None:
+        return None
+    path = Path(value).expanduser()
+    if path.suffix.lower() == ".png" or path.is_file():
+        path = path.resolve(strict=True)
+        load_png_watermark(path)
+        return path
+    return value
+
+
+def _print_summary(report: BatchReport) -> None:
+    for failure in report.failures:
+        print(f"{failure.source}: {failure.message}", file=sys.stderr)
+
+    input_bytes = sum(result.input_bytes for result in report.successes)
+    output_bytes = sum(result.output_bytes for result in report.successes)
+    saved_bytes = input_bytes - output_bytes
+    saved_percent = 100 * saved_bytes / input_bytes if input_bytes else 0.0
+    print(f"Succeeded: {len(report.successes)} | Failed: {len(report.failures)}")
+    print(f"Size: {input_bytes / 1_000_000:.3f} MB -> {output_bytes / 1_000_000:.3f} MB")
+    print(f"Savings: {saved_bytes / 1_000_000:.3f} MB ({saved_percent:.2f}%)")
+    print(f"Duration: {report.elapsed_seconds:.2f} s")
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Validate CLI options, run the batch and return an exit code."""
+    parser = argparse.ArgumentParser(description="Resize images and convert them to WebP.")
+    parser.add_argument("-i", "--input", required=True, type=Path, help="source directory")
+    parser.add_argument("-o", "--output", type=Path, default=Path("output"), help="target directory")
+    parser.add_argument("--max-width", type=int, default=1920, help="maximum image width in pixels")
+    parser.add_argument("--quality", type=int, default=82, help="WebP quality (1-100)")
+    parser.add_argument("--watermark", help="transparent PNG path or text")
+    parser.add_argument("--opacity", type=float, default=0.35, help="watermark opacity (0-1)")
+    parser.add_argument("--workers", type=int, default=os.cpu_count() or 1, help="worker processes")
+    args = parser.parse_args(argv)
+
+    try:
+        input_dir = args.input.expanduser().resolve(strict=True)
+        output_dir = args.output.expanduser().resolve()
+        if not input_dir.is_dir():
+            raise ValueError("--input must be a directory")
+        if output_dir.exists() and not output_dir.is_dir():
+            raise ValueError("--output must be a directory")
+        if input_dir == output_dir:
+            raise ValueError("--input and --output must be different directories")
+        if args.workers < 1:
+            raise ValueError("--workers must be at least 1")
+        options = ProcessingOptions(
+            max_width=args.max_width,
+            quality=args.quality,
+            watermark=_watermark_option(args.watermark),
+            opacity=args.opacity,
+        )
+    except (OSError, ValueError, RuntimeError, SyntaxError, Image.DecompressionBombError) as error:
+        parser.error(str(error))
+
+    if not features.check("webp"):
+        print("Error: this Pillow build lacks WebP support.", file=sys.stderr)
+        return 1
+
+    try:
+        report = run_batch(input_dir, output_dir, options, args.workers)
+    except (OSError, BrokenProcessPool) as error:
+        print(f"Batch error: {error}", file=sys.stderr)
+        return 1
+
+    _print_summary(report)
+    return int(bool(report.failures))

@@ -1,0 +1,1 @@
+"""Chop image processing package."""
