@@ -6,10 +6,11 @@ import sys
 from collections.abc import Sequence
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
+from typing import get_args
 
-from PIL import Image, features
+from PIL import Image
 
-from .batch import BatchReport, run_batch
+from .batch import BatchPlan, BatchReport, ExistingPolicy, plan_batch, run_batch
 from .processor import ProcessingOptions, load_png_watermark
 
 
@@ -24,17 +25,34 @@ def _watermark_option(value: str | None) -> Path | str | None:
     return value
 
 
+def _print_plan(plan: BatchPlan) -> None:
+    limit = 50
+    for item in plan.items[:limit]:
+        source = item.source.relative_to(plan.input_dir).as_posix()
+        target = item.destination.relative_to(plan.output_dir).as_posix()
+        reason = f" ({item.reason})" if item.reason else ""
+        print(f"[{item.status.upper()}] {source} -> {target}{reason}")
+    if len(plan.items) > limit:
+        print(f"... {len(plan.items) - limit} more items hidden")
+    print(
+        f"Planned: {plan.planned_count} | Skipped: {plan.skipped_count} "
+        f"| Conflicts: {plan.conflict_count}"
+    )
+
+
 def _print_summary(report: BatchReport) -> None:
     for failure in report.failures:
         print(f"{failure.source}: {failure.message}", file=sys.stderr)
 
-    input_bytes = sum(result.input_bytes for result in report.successes)
-    output_bytes = sum(result.output_bytes for result in report.successes)
+    input_bytes = report.input_bytes
+    output_bytes = report.output_bytes
     saved_bytes = input_bytes - output_bytes
-    saved_percent = 100 * saved_bytes / input_bytes if input_bytes else 0.0
-    print(f"Succeeded: {len(report.successes)} | Failed: {len(report.failures)}")
+    print(
+        f"Succeeded: {len(report.successes)} | Failed: {len(report.failures)} "
+        f"| Skipped: {len(report.skipped)}"
+    )
     print(f"Size: {input_bytes / 1_000_000:.3f} MB -> {output_bytes / 1_000_000:.3f} MB")
-    print(f"Savings: {saved_bytes / 1_000_000:.3f} MB ({saved_percent:.2f}%)")
+    print(f"Savings: {saved_bytes / 1_000_000:.3f} MB ({report.saved_percent:.2f}%)")
     print(f"Duration: {report.elapsed_seconds:.2f} s")
 
 
@@ -48,6 +66,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--watermark", help="transparent PNG path or text")
     parser.add_argument("--opacity", type=float, default=0.35, help="watermark opacity (0-1)")
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 1, help="worker processes")
+    parser.add_argument("--dry-run", action="store_true", help="preview up to 50 mappings and totals")
+    parser.add_argument(
+        "--existing",
+        choices=get_args(ExistingPolicy),
+        default="replace",
+        help="policy for existing WebP files (default: replace)",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -67,15 +92,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             watermark=_watermark_option(args.watermark),
             opacity=args.opacity,
         )
+    except PermissionError as error:
+        print(f"Batch error: {error}", file=sys.stderr)
+        return 1
     except (OSError, ValueError, RuntimeError, SyntaxError, Image.DecompressionBombError) as error:
         parser.error(str(error))
 
-    if not features.check("webp"):
-        print("Error: this Pillow build lacks WebP support.", file=sys.stderr)
-        return 1
-
     try:
-        report = run_batch(input_dir, output_dir, options, args.workers)
+        if args.dry_run:
+            plan = plan_batch(input_dir, output_dir, args.existing)
+            _print_plan(plan)
+            return int(plan.conflict_count > 0)
+        report = run_batch(input_dir, output_dir, options, args.workers, args.existing)
+    except ValueError as error:
+        parser.error(str(error))
     except (OSError, BrokenProcessPool) as error:
         print(f"Batch error: {error}", file=sys.stderr)
         return 1

@@ -1,4 +1,4 @@
-# Chop v0.1
+# Chop v0.2
 
 [Bahasa Indonesia](#bahasa-indonesia) · [English](#english)
 
@@ -12,7 +12,7 @@ Chop adalah CLI Python 3.10+ untuk mengubah folder gambar menjadi WebP melalui `
 | --- | --- | --- |
 | `main.py` | Argumen terminal → exit code | Entry point dengan guard multiprocessing untuk Windows. |
 | `src/cli.py` | `main(argv) -> int` | Validasi argumen dan logo, lalu cetak kegagalan dan ringkasan. |
-| `src/batch.py` | `run_batch(input_dir, output_dir, options, workers) -> BatchReport` | Pindai file, deteksi konflik target, jalankan worker paralel, dan kumpulkan hasil. |
+| `src/batch.py` | `run_batch(input_dir, output_dir, options, workers, existing="replace") -> BatchReport` | Pindai file, deteksi konflik target, jalankan worker paralel, dan kumpulkan hasil. |
 | `src/processor.py` | `process_image(source, destination, options) -> ProcessingResult` | Proses satu file dengan Pillow. Kembalikan path, dimensi, dan ukuran byte. Teruskan exception ke pemanggil. |
 | `assets/` | Logo PNG transparan | Tempat menyimpan aset pengguna. Logo juga bisa disimpan di lokasi lain. |
 | `tests/test_processor.py` | Fixture yang dibuat saat tes | Verifikasi EXIF, transparansi, batas ukuran dan kegagalan dekode. |
@@ -39,15 +39,34 @@ Untuk watermark teks, coba DejaVu Sans, lalu Arial pada Windows atau macOS atau 
 | `--watermark` | Kosong | Nilai berakhiran `.png` atau menunjuk file yang ada dianggap path dan harus berisi PNG dengan piksel transparan. Nilai lain yang berisi teks dianggap watermark teks. |
 | `--opacity` | `0.35` | Angka 0–1. |
 | `--workers` | Jumlah CPU atau 1 | Bilangan bulat ≥ 1. Jumlah proses aktif dibatasi oleh jumlah pekerjaan dan batas platform di Windows. |
+| `--dry-run` | Nonaktif | Tampilkan rencana tanpa membuat output atau menjalankan worker. |
+| `--existing` | `replace` | Pilih `replace`, `skip`, atau `error` untuk file tujuan yang sudah ada. |
+
+### Pratinjau dan kebijakan output
+
+Jalankan kedua perintah dari direktori proyek. Perintah pertama menampilkan rencana. Perintah kedua memproses gambar yang belum punya hasil.
+
+~~~powershell
+python main.py -i ./sample -o ./output --existing skip --dry-run
+python main.py -i ./sample -o ./output --existing skip
+~~~
+
+Kedua mode memakai `plan_batch()`. Pratinjau menampilkan 50 pemetaan pertama dalam urutan path relatif sumber, jumlah baris tersembunyi, dan total semua status. Pemeriksaan hanya membaca path gambar sumber. Gambar korup dapat muncul sebagai `[PLANNED]` dan gagal saat diproses.
+
+- `replace` menandai file sebagai `[PLANNED]`. Worker mengganti hasil lama secara atomik setelah enkode berhasil.
+- `skip` menandai target yang sudah ada sebagai `[SKIPPED]`. Isi dan waktu modifikasi tetap utuh. Item ini dikecualikan dari perhitungan penghematan.
+- `error` menandai target yang sudah ada sebagai `[CONFLICT]` dengan alasan `target already exists (--existing error)`. File lama tetap utuh dan pekerjaan lain yang valid tetap berjalan.
+
+Benturan antarsumber selalu mendapat prioritas. Jika `foto.jpg` dan `foto.png` mengarah ke `foto.webp`, keduanya berstatus `[CONFLICT]` pada semua kebijakan. Target berupa direktori juga menimbulkan konflik. Dalam mode `skip` dan `error`, Chop melindungi target yang muncul saat enkode. Pada sistem POSIX, kedua mode ini membutuhkan dukungan hard link di direktori tujuan.
 
 ### Perilaku batch
 
 - `raw/acara/foto.JPG` menghasilkan `output/acara/foto.webp`. Chop hanya membaca file sumber dan melewati symlink saat pemindaian.
 - Target dengan nama sama setelah normalisasi kapitalisasi menimbulkan konflik. Konflik juga terjadi jika satu target file dibutuhkan sebagai direktori oleh target lain. Semua pekerjaan yang berkonflik ditandai gagal sebelum worker berjalan.
-- Eksekusi ulang mengganti WebP lama secara atomik per file. Jika enkode gagal, hasil lama tetap tersedia. Batch yang terhenti dapat menyisakan hasil yang sudah selesai.
+- Dengan `replace`, eksekusi ulang mengganti WebP lama secara atomik per file. Jika enkode gagal, hasil lama tetap tersedia. Batch yang terhenti dapat menyisakan hasil yang sudah selesai.
 - File korup atau gagal ditulis dicatat per file. Kegagalan pemindaian atau kerusakan pool adalah error batch. Folder tanpa gambar yang cocok menghasilkan ringkasan nol serta exit code `0`.
 - Penghematan dihitung dari pasangan input dan output yang sukses. Satuan 1 MB = 1.000.000 byte. Persentase = (byte sumber − byte WebP) / byte sumber × 100 persen, atau 0 bila hasil sukses kosong. Nilai negatif berarti WebP lebih besar.
-- Exit code `0` berarti selesai tanpa kegagalan. `1` berarti ada kegagalan file atau error batch. `2` berarti argumen tidak valid.
+- Kedua mode mengembalikan `0` jika sukses, termasuk folder kosong atau semua item dilewati. `1` menandai konflik, kegagalan file, atau error I/O batch. `2` berarti argumen tidak valid.
 
 ### Instalasi dan penggunaan
 
@@ -74,7 +93,7 @@ Buat `sample/` dan isi dengan gambar sumber. Untuk contoh logo, letakkan PNG tra
 | Satu gambar valid di subfolder dan satu JPG kosong | WebP valid di subfolder, satu kegagalan tercatat, exit code 1. |
 | `foto.jpg` dan `foto.png` dalam folder yang sama | Dua kegagalan konflik tanpa penulisan target baru. |
 
-Rencana awal mengusulkan perintah global, posisi dan skala watermark yang dapat diatur, TIFF, dan dry-run. Fitur tersebut berada di luar kontrak v0.1. Ukur kinerja pada kombinasi ukuran gambar, jumlah worker, dan media penyimpanan yang representatif sebelum menetapkan target throughput.
+Rencana awal mengusulkan perintah global, posisi dan skala watermark yang dapat diatur, dan TIFF. Fitur tersebut berada di luar kontrak v0.2. Ukur kinerja pada kombinasi ukuran gambar, jumlah worker, dan media penyimpanan yang representatif sebelum menetapkan target throughput.
 
 Lihat [ROADMAP.md](ROADMAP.md) untuk tahapan pengembangan dan kriteria penerimaan.
 
@@ -88,7 +107,7 @@ Chop is a Python 3.10+ CLI that converts folders of images to WebP through `pyth
 | --- | --- | --- |
 | `main.py` | Command-line arguments → exit code | Entry point with a multiprocessing guard for Windows. |
 | `src/cli.py` | `main(argv) -> int` | Validate options and the watermark logo, then print failures and the batch summary. |
-| `src/batch.py` | `run_batch(input_dir, output_dir, options, workers) -> BatchReport` | Scan directories, detect output conflicts, run workers in parallel, and collect results. |
+| `src/batch.py` | `run_batch(input_dir, output_dir, options, workers, existing="replace") -> BatchReport` | Scan directories, detect output conflicts, run workers in parallel, and collect results. |
 | `src/processor.py` | `process_image(source, destination, options) -> ProcessingResult` | Process one image with Pillow and return its paths, dimensions, and sizes in bytes. Propagate exceptions to the caller. |
 | `assets/` | Transparent PNG logo | Optional location for a user-provided logo. |
 | `tests/test_processor.py` | Fixtures generated by the tests | Check EXIF orientation, transparency, resize limits, and decode failures. |
@@ -115,15 +134,34 @@ Text watermarks try DejaVu Sans, then Arial on Windows or macOS or the standard 
 | `--watermark` | None | A value ending in `.png` or pointing to an existing file is treated as a path and must contain a PNG with transparent pixels. Other nonblank values are treated as text. |
 | `--opacity` | `0.35` | Number from 0 to 1. |
 | `--workers` | CPU count or 1 | Positive integer. Active processes are capped by the number of jobs and the Windows platform limit. |
+| `--dry-run` | Off | Preview the batch without creating output or starting workers. |
+| `--existing` | `replace` | Choose `replace`, `skip`, or `error` for existing output files. |
+
+### Preview and output policies
+
+Run the first command from the project directory to preview the batch. The second processes images whose outputs are missing.
+
+~~~powershell
+python main.py -i ./sample -o ./output --existing skip --dry-run
+python main.py -i ./sample -o ./output --existing skip
+~~~
+
+Both modes use `plan_batch()`. A preview shows the first 50 mappings in relative source path order, a count of hidden rows, and totals for all statuses. Planning inspects source paths only. Corrupt images can appear as `[PLANNED]` and fail during processing.
+
+- `replace` marks the file as `[PLANNED]`. The worker replaces the previous output atomically after successful encoding.
+- `skip` marks existing files as `[SKIPPED]`, preserves their contents and modification times, and excludes them from savings.
+- `error` marks existing files as `[CONFLICT]` with the reason `target already exists (--existing error)`. Existing files stay intact and other eligible jobs continue.
+
+Source collisions always take priority. If `photo.jpg` and `photo.png` map to `photo.webp`, both receive `[CONFLICT]` under every policy. A directory occupying a target path also counts as a conflict. The `skip` and `error` policies protect files that appear during encoding. On POSIX systems, these policies require hard link support in the output directory.
 
 ### Batch behavior
 
 - `raw/event/photo.JPG` produces `output/event/photo.webp`. Source files are read-only to Chop, and the scanner skips symlinks.
 - Target names that differ only by case conflict. A target file also conflicts with a job that needs the same path as a directory. Chop reports all conflicting jobs before starting the workers.
-- Reruns replace each existing WebP atomically. If encoding fails, the existing result stays available. An interrupted batch can leave completed outputs.
+- With `replace`, reruns replace each existing WebP atomically. If encoding fails, the existing result stays available. An interrupted batch can leave completed outputs.
 - Corrupt inputs and write failures are reported per file. Scan and process-pool failures are batch errors. An empty batch prints zero counts and exits with `0`.
 - Savings compare input and output bytes for successful pairs only. One MB equals 1,000,000 bytes. The percentage is the saved bytes divided by the source bytes, multiplied by 100. A negative value means the WebP is larger.
-- Exit status `0` means the batch completed without failures. `1` means a file or batch error occurred. `2` means the arguments were invalid.
+- Both modes return `0` on success, including empty and fully skipped batches. `1` indicates a conflict, file failure, or batch I/O error. `2` means the arguments were invalid.
 
 ### Installation and usage
 
@@ -150,4 +188,4 @@ Create `sample/` and add source images. For the logo example, place a transparen
 | One valid image in a subdirectory and one empty JPG | Valid WebP in the matching subdirectory, one reported failure, and exit status 1. |
 | `photo.jpg` and `photo.png` in the same directory | Two reported conflicts and zero new outputs for that pair. |
 
-A global CLI command, configurable watermark placement and scale, TIFF, and dry-run are future work. Measure performance with representative images, worker counts, and storage before setting a throughput target. See [ROADMAP.md](ROADMAP.md) for the development plan.
+A global CLI command, configurable watermark placement and scale, and TIFF are future work. Measure performance with representative images, worker counts, and storage before setting a throughput target. See [ROADMAP.md](ROADMAP.md) for the development plan.
