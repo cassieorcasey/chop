@@ -1,5 +1,6 @@
 import subprocess
 import sys
+from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
@@ -127,6 +128,7 @@ def test_mixed_batch_continues_after_decode_error(tmp_path: Path) -> None:
     folder.mkdir()
     (folder / "broken.jpg").touch()
     Image.new("RGB", (20, 10)).save(folder / "valid.bmp")
+    checksums = {path: sha256(path.read_bytes()).digest() for path in folder.iterdir()}
     output = tmp_path / "output"
     preview = _run(tmp_path, output, "--dry-run")
     assert preview.returncode == 0
@@ -138,6 +140,31 @@ def test_mixed_batch_continues_after_decode_error(tmp_path: Path) -> None:
     assert "broken.jpg" in result.stderr
     assert (output / "album" / "valid.webp").is_file()
     assert not (output / "album" / "broken.webp").exists()
+    assert {path: sha256(path.read_bytes()).digest() for path in folder.iterdir()} == checksums
+
+
+def test_slice_version() -> None:
+    result = subprocess.run(
+        [sys.executable, "-B", str(ENTRY_POINT), "--version"],
+        capture_output=True, text=True, check=True, timeout=30,
+    )
+    assert "Slice 0.2.1" in result.stdout
+
+
+def test_legacy_defaults_and_explicit_full_size(tmp_path: Path) -> None:
+    source = tmp_path / "wide.png"
+    Image.linear_gradient("L").convert("RGB").resize((2400, 240)).save(source)
+    checksum = sha256(source.read_bytes()).digest()
+    for name, args, size in (
+        ("default", [], (1920, 192)),
+        ("original", ["--max-width", "16383"], (2400, 240)),
+    ):
+        output = tmp_path / name
+        result = _run(tmp_path, output, *args)
+        assert result.returncode == 0, result.stderr
+        with Image.open(output / "wide.webp") as encoded:
+            assert encoded.size == size
+        assert sha256(source.read_bytes()).digest() == checksum
 
 
 @pytest.mark.parametrize("mode", [[], ["--dry-run"]])

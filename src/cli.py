@@ -59,6 +59,7 @@ def _print_summary(report: BatchReport) -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     """Validate CLI options, run the batch and return an exit code."""
     parser = argparse.ArgumentParser(description="Resize images and convert them to WebP.")
+    parser.add_argument("--version", action="version", version="Chop (Slice 0.2.1)")
     parser.add_argument("-i", "--input", required=True, type=Path, help="source directory")
     parser.add_argument("-o", "--output", type=Path, default=Path("output"), help="target directory")
     parser.add_argument("--max-width", type=int, default=1920, help="maximum image width in pixels")

@@ -1,8 +1,10 @@
-# Chop v0.2
+# Chop · Slice 0.2.1
 
 [Bahasa Indonesia](#bahasa-indonesia) · [English](#english)
 
 ## Bahasa Indonesia
+
+Gunakan `python main.py --version` untuk memeriksa versi. Slice 0.2.1 menambahkan benchmark WebP offline dan tes kompatibilitas CLI. [Laporan benchmark](benchmarks/README.md) mencakup pengukuran ukuran, waktu, dan akurasi piksel. CLI masih menghasilkan WebP lossy dan dapat membuang profil ICC.
 
 Chop adalah CLI Python 3.10+ untuk mengubah folder gambar menjadi WebP melalui `python main.py`.
 
@@ -98,6 +100,8 @@ Rencana awal mengusulkan perintah global, posisi dan skala watermark yang dapat 
 Lihat [ROADMAP.md](ROADMAP.md) untuk tahapan pengembangan dan kriteria penerimaan.
 
 ## English
+
+Run `python main.py --version` to check the installed version. Slice 0.2.1 adds offline WebP benchmarks and CLI compatibility tests. The [benchmark report](benchmarks/README.md) covers size, timing, and pixel fidelity. The production CLI still uses lossy WebP and can discard ICC profiles.
 
 Chop is a Python 3.10+ CLI that converts folders of images to WebP through `python main.py`.
 

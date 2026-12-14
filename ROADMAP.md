@@ -2,9 +2,20 @@
 
 ## Prioritas
 
-Rilis berikutnya sebaiknya v0.1.1, dengan fokus pada verifikasi CLI dari awal sampai akhir. Setelah itu, bangun perencana batch yang dipakai bersama oleh dry-run dan eksekusi nyata. Perencana ini memberi dasar yang sama untuk kebijakan output, laporan otomatis, dan pengulangan batch.
+Slice 0.2.1 menggabungkan verifikasi CLI v0.1.1 dan benchmark kualitas v0.2. Perencana batch, `--dry-run`, dan `--existing` sudah tersedia sejak v0.2.0. Lihat [hasil dan cara reproduksi](benchmarks/README.md).
 
-Pada verifikasi terakhir, kode lolos pemeriksaan sintaks Python 3.10. Pytest berhenti saat mengimpor Pillow karena dependensi runtime belum tersedia. Kinerja pemrosesan dan perilaku CLI pada batch nyata masih perlu diukur.
+Sebelum mengaktifkan mode visual, tinjau pasangan gambar kalibrasi secara buta, tetapkan batas kualitas, lalu uji pada set validasi. Ambang otomatis saat ini bersifat eksploratif.
+
+| Tahap berikutnya | Syarat penerimaan |
+| --- | --- |
+| v0.3 · Mode kualitas | Mode opt-in lossless dan visual, aturan metadata dan ukuran, validasi setelah decode, serta kompatibilitas CLI lama. |
+| v0.4 · Pencarian otomatis | Pilih kandidat terkecil yang lolos dari kumpulan percobaan terukur. Bandingkan cakupan, byte, dan waktu terhadap konfigurasi tetap. |
+| v0.5 · Pelaporan | Laporan JSON atomik dengan status per file serta pengukuran throughput, p95 dan RAM gabungan worker. |
+| v0.6 · Format tambahan | Tambahkan format setelah ada bukti penghematan, kompatibilitas, dan pemetaan target deterministik. |
+
+## Arsip rencana awal
+
+Bagian berikut menyimpan rancangan awal. Urutan versi yang berlaku tercantum di atas. Posisi watermark dan penggunaan ulang hasil tetap menjadi opsi setelah v0.6.
 
 ## Model dan aliran data
 
@@ -39,7 +50,7 @@ Mulai dengan memperluas `batch.py`. Ekstrak modul perencanaan jika aturan pemeta
 - **Laporan konsisten dengan exit code.** `0` berarti tidak ada kegagalan, termasuk batch kosong atau seluruh pekerjaan yang terlewati sesuai kebijakan. `1` berarti ada kegagalan file, batch, atau penulisan laporan. `2` tetap untuk argumen yang tidak valid.
 - **Rilis kinerja memakai baseline terukur.** Jalankan kumpulan gambar yang sama minimal tiga kali untuk tiap konfigurasi. Uji `1`, `2`, `4`, dan jumlah worker default jika tersedia. Bandingkan median waktu dan puncak memori dengan opsi encoder dan ukuran output yang setara.
 
-## Urutan tiket berikutnya
+## Urutan tiket awal
 
 | Tiket | Perubahan | Bukti penerimaan |
 | --- | --- | --- |
