@@ -1,10 +1,10 @@
-# Chop · Slice 0.2.1
+# Chop · Slice 0.2.5
 
 [Bahasa Indonesia](#bahasa-indonesia) · [English](#english)
 
 ## Bahasa Indonesia
 
-Gunakan `python main.py --version` untuk memeriksa versi. Slice 0.2.1 menambahkan benchmark WebP offline dan tes kompatibilitas CLI. [Laporan benchmark](benchmarks/README.md) mencakup pengukuran ukuran, waktu, dan akurasi piksel. CLI masih menghasilkan WebP lossy dan dapat membuang profil ICC.
+Slice 0.2.5 memperkenalkan watermark teks **Editorial Seal** dengan bingkai putih tipis dan latar gelap semitransparan. Slice 0.2.1 menambahkan benchmark WebP offline dan tes kompatibilitas CLI. [Laporan benchmark](benchmarks/README.md) mencakup pengukuran ukuran, waktu, dan akurasi piksel. CLI masih menghasilkan WebP lossy dan dapat membuang profil ICC.
 
 Chop adalah CLI Python 3.10+ untuk mengubah folder gambar menjadi WebP melalui `python main.py`.
 
@@ -25,10 +25,10 @@ Chop adalah CLI Python 3.10+ untuk mengubah folder gambar menjadi WebP melalui `
 
 1. Buka gambar dan jalankan `ImageOps.exif_transpose()` sebelum mengukur dimensi.
 2. Jika lebar melampaui batas, hitung tinggi sebagai `max(1, tinggi * max_width // lebar)` dan resize dengan LANCZOS. Normalisasi representasi piksel sebelum resize jika mode indeks atau kedalaman warna menghalangi resampling, atau jika transparansi perlu dikonversi menjadi alpha.
-3. Buat kanvas RGBA jika watermark aktif. Tempatkan logo PNG atau teks putih di kanan bawah. Batasi lebar watermark hingga 15 persen lebar hasil dan tinggi hingga ruang yang tersedia. Pertahankan ukuran asli logo kecil. Gunakan margin 2 persen lebar, dibatasi agar tetap muat pada gambar kecil. Kalikan alpha watermark dengan opasitas. Opasitas nol melewati overlay.
+3. Buat kanvas RGBA jika watermark aktif. Tempatkan logo PNG atau Editorial Seal di kanan bawah. Batasi lebar logo hingga 15 persen dan lebar segel teks hingga 24 persen dari lebar hasil dan tinggi hingga ruang yang tersedia. Pertahankan ukuran asli logo kecil. Gunakan margin 2 persen lebar, dibatasi agar tetap muat pada gambar kecil. Kalikan alpha watermark dengan opasitas. Opasitas nol melewati overlay.
 4. Pilih RGBA untuk gambar transparan dan RGB untuk gambar lain. Enkode WebP lossy dengan `quality` dan `method=6`. Tulis ke file sementara di folder tujuan, lalu ganti target setelah enkode selesai.
 
-Untuk watermark teks, coba DejaVu Sans, lalu Arial pada Windows atau macOS atau DejaVu Sans pada lokasi standar Linux. Gunakan font bawaan Pillow jika pencarian gagal. Cakupan karakter bergantung pada font yang tersedia. PNG memberi tampilan konsisten lintas sistem.
+Watermark teks mengutamakan font bundel **Plus Jakarta Sans SemiBold** dari [Tokotype 2.7.1](https://github.com/tokotype/PlusJakartaSans/releases/tag/2.7.1), dengan [lisensi SIL OFL 1.1](assets/fonts/OFL.txt). Jika font bundel tidak dapat dimuat, Chop memeriksa direktori kerja, lalu font sistem dan font bawaan Pillow.
 
 ### Kontrak terminal
 
@@ -101,7 +101,7 @@ Lihat [ROADMAP.md](ROADMAP.md) untuk tahapan pengembangan dan kriteria penerimaa
 
 ## English
 
-Run `python main.py --version` to check the installed version. Slice 0.2.1 adds offline WebP benchmarks and CLI compatibility tests. The [benchmark report](benchmarks/README.md) covers size, timing, and pixel fidelity. The production CLI still uses lossy WebP and can discard ICC profiles.
+Slice 0.2.5 introduces the **Editorial Seal** text watermark with a thin white border and translucent dark fill. Slice 0.2.1 adds offline WebP benchmarks and CLI compatibility tests. The [benchmark report](benchmarks/README.md) covers size, timing, and pixel fidelity. The production CLI still uses lossy WebP and can discard ICC profiles.
 
 Chop is a Python 3.10+ CLI that converts folders of images to WebP through `python main.py`.
 
@@ -122,10 +122,10 @@ Chop is a Python 3.10+ CLI that converts folders of images to WebP through `pyth
 
 1. Open the image and apply `ImageOps.exif_transpose()` before measuring its dimensions.
 2. If the width exceeds the limit, compute the height as `max(1, height * max_width // width)` and resize with LANCZOS. Normalize the pixel mode if indexed color or bit depth prevents resampling, or if transparency needs to be converted to an alpha channel.
-3. When watermarking is enabled, composite a PNG logo or white text in the lower-right corner on an RGBA canvas. Cap the watermark width at 15% of the resized image and fit its height to the available space. Preserve the size of smaller logos, limit the margin to fit small images, and multiply watermark alpha by the chosen opacity. An opacity of zero skips compositing.
+3. When watermarking is enabled, composite a PNG logo or Editorial Seal in the lower-right corner on an RGBA canvas. Cap the logo at 15% and the text seal at 24% of the resized image width and fit its height to the available space. Preserve the size of smaller logos, limit the margin to fit small images, and multiply watermark alpha by the chosen opacity. An opacity of zero skips compositing.
 4. Use RGBA when the source has transparency and RGB otherwise. Encode lossy WebP with the chosen `quality` and `method=6`. Write to a temporary sibling file and replace the destination after encoding succeeds.
 
-Text watermarks try DejaVu Sans, then Arial on Windows or macOS or the standard DejaVu Sans location on Linux, followed by Pillow's default font. Character coverage depends on the available font. A PNG logo gives consistent rendering across systems.
+Text watermarks prioritize the bundled **Plus Jakarta Sans SemiBold** from [Tokotype 2.7.1](https://github.com/tokotype/PlusJakartaSans/releases/tag/2.7.1) under the [SIL OFL 1.1](assets/fonts/OFL.txt). If the bundled font cannot load, Chop checks the working directory, then system fonts and Pillow's default font.
 
 ### CLI options
 

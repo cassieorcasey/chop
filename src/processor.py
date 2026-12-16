@@ -49,7 +49,12 @@ def load_png_watermark(path: Path) -> Image.Image:
 
 
 def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    candidates = [Path("DejaVuSans.ttf")]
+    font_file = "PlusJakartaSans-SemiBold.ttf"
+    candidates = [
+        Path(__file__).resolve().parent.parent / "assets" / "fonts" / font_file,
+        Path(font_file),
+        Path("DejaVuSans.ttf"),
+    ]
     if sys.platform == "win32":
         windows = Path(os.environ.get("WINDIR", "C:/Windows"))
         candidates.append(windows / "Fonts" / "arial.ttf")
@@ -67,14 +72,29 @@ def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
 
 
 def _render_text(text: str) -> Image.Image:
-    font = _load_font(48)
+    font_size = 48
+    spacing = 8
+    clean_text = text.strip()
+    font = _load_font(font_size)
     measure = ImageDraw.Draw(Image.new("L", (1, 1)))
-    left, top, right, bottom = measure.multiline_textbbox((0, 0), text, font=font)
+    left, top, right, bottom = measure.multiline_textbbox(
+        (0, 0), clean_text, font=font, spacing=spacing
+    )
     if right <= left or bottom <= top:
         raise ValueError("watermark text has no drawable area")
-    layer = Image.new("RGBA", (right - left, bottom - top))
-    ImageDraw.Draw(layer).multiline_text(
-        (-left, -top), text, font=font, fill=(255, 255, 255, 255)
+    pad_x = round(font_size * 0.55)
+    pad_y = round(font_size * 0.36)
+    width = right - left + 2 * pad_x
+    height = bottom - top + 2 * pad_y
+    layer = Image.new("RGBA", (width, height))
+    draw = ImageDraw.Draw(layer)
+    draw.rounded_rectangle(
+        (0, 0, width - 1, height - 1), radius=4,
+        fill=(15, 23, 42, 72), outline=(255, 255, 255, 235), width=2,
+    )
+    draw.multiline_text(
+        (pad_x - left, pad_y - top), clean_text, font=font,
+        spacing=spacing, fill=(255, 255, 255, 255),
     )
     return layer
 
@@ -89,9 +109,10 @@ def _apply_watermark(
         else _render_text(watermark)
     )
     width, height = canvas.size
+    width_percent = 24 if isinstance(watermark, str) else 15
     margin = min(width * 2 // 100, (width - 1) // 2, (height - 1) // 2)
     layer.thumbnail(
-        (max(1, width * 15 // 100), height - 2 * margin),
+        (max(1, width * width_percent // 100), height - 2 * margin),
         Image.Resampling.LANCZOS,
     )
     layer.putalpha(layer.getchannel("A").point([round(i * opacity) for i in range(256)]))
