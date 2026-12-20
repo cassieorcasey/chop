@@ -1,4 +1,10 @@
-# Chop · Slice 0.2.5
+# Chop · Slice 1.0
+
+[Slice 1.0 - instalasi, mode kualitas, benchmark dan batas validasi](SLICE-1.0.md)
+
+Gunakan `--mode lossless` untuk verifikasi piksel atau `--mode visual` untuk eksperimen kualitas. Tanpa `--mode`, contoh berikut tetap memakai jalur lama.
+
+Use `--mode lossless` for verified pixels or `--mode visual` for experimental quality gates. The following legacy examples apply when no mode is selected.
 
 [Bahasa Indonesia](#bahasa-indonesia) · [English](#english)
 

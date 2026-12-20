@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "warmups": 1,
+  "repetitions": 3,
+  "workers": 1,
+  "seed": 42,
+  "metadata_policy": "preserve",
+  "resize": null,
+  "watermark": null,
+  "max_pixels": 12000000,
+  "sample_ms": 50,
+  "lossy": {
+    "quality": [
+      45,
+      55,
+      65,
+      70,
+      75,
+      80,
+      85,
+      90,
+      95,
+      100
+    ],
+    "method": [
+      0,
+      4,
+      6
+    ],
+    "alpha_quality": 100,
+    "exact": true
+  },
+  "lossless": {
+    "quality": [
+      50,
+      80,
+      100
+    ],
+    "method": [
+      0,
+      4,
+      6
+    ],
+    "exact": true
+  }
+}

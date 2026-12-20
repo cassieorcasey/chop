@@ -1,0 +1,8 @@
+{
+  "version": "experimental-1",
+  "min_ssim": 0.98,
+  "min_psnr_db": 40,
+  "min_local_ssim": 0.95,
+  "locked": false,
+  "calibration_sha256": null
+}

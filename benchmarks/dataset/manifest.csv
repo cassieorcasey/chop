@@ -1,0 +1,61 @@
+image_id,path,category,tags,split,sha256,format,width,height,has_alpha,has_icc,orientation,license
+alpha00,images/alpha/00.png,alpha,synthetic,calibration,0c0d0201e691ce547d69bfcd52b35f2acc0b5dd8427e24f976bbd6fbc095da71,PNG,320,192,True,False,1,Chop fixtures
+alpha01,images/alpha/01.png,alpha,synthetic,calibration,60464adfddd9fb8b8de0316487b2bf103f19e92c2a872c033746842a07edf61f,PNG,320,192,True,True,1,Chop fixtures
+alpha02,images/alpha/02.png,alpha,synthetic,calibration,23cd73ed13eadff737cf7e8c5dce497c3b7b0c0630a6ecc10b78bb7ce9a1d071,PNG,320,192,True,False,6,Chop fixtures
+alpha03,images/alpha/03.png,alpha,synthetic,calibration,d08343aca9ba5053c5a2315b4aded6ed7752bc1ee9062d3a7d1361479d8d5796,PNG,320,192,True,False,1,Chop fixtures
+alpha04,images/alpha/04.png,alpha,synthetic,calibration,58a60c33a1c32f2a0f6a506d4366175f879dcb14933acbdebe0c3dfa5f9f9e42,PNG,320,192,True,False,1,Chop fixtures
+alpha05,images/alpha/05.png,alpha,synthetic,calibration,7b89771c3d43a579df262fdf8c399d0d5b5768a7fa588a5727eb8a97eecd36fa,PNG,320,192,True,False,1,Chop fixtures
+alpha06,images/alpha/06.png,alpha,synthetic,calibration,45b4fab77b65e1c8dd5733cb04da4171937f6274431dfae2d6c57c3dc4d68e60,PNG,320,192,True,False,1,Chop fixtures
+alpha07,images/alpha/07.png,alpha,synthetic,validation,3847f4e15f808107bc37376a02dbd48163bcd2934325577bdfb2b4e13dfded14,PNG,320,192,True,False,1,Chop fixtures
+alpha08,images/alpha/08.png,alpha,synthetic,validation,c0ddcf34d3633e765105cad9f322786c9a3bd54176b9c74085a74c1e2401c90d,PNG,320,192,True,False,1,Chop fixtures
+alpha09,images/alpha/09.png,alpha,synthetic,validation,c15cd16b8818ce82aa40a02328eeedba1fd0d4859c5531ebe8ac9efedfbbe17d,PNG,320,192,True,False,1,Chop fixtures
+gradient00,images/gradient/00.png,gradient,synthetic,calibration,51d396e901d32a2191c23f244a5d2f8eac01f21a00b6f9717edca818fb021038,PNG,320,192,False,False,1,Chop fixtures
+gradient01,images/gradient/01.png,gradient,synthetic,calibration,29e5e8b5bc306390d43b2805966da238c18847c68a0224fef55de2a2cc159777,PNG,320,192,False,True,1,Chop fixtures
+gradient02,images/gradient/02.png,gradient,synthetic,calibration,dc900125cefdae30b3d57d5bc1b6ce6472b4543936c057dae329c0ec3ad9d6a8,PNG,320,192,False,False,6,Chop fixtures
+gradient03,images/gradient/03.png,gradient,synthetic,calibration,1b4e060f9b48947e9a488b46d975a2168def636257112757c05b8fb4d470c1ac,PNG,320,192,False,False,1,Chop fixtures
+gradient04,images/gradient/04.png,gradient,synthetic,calibration,6c7b5b59533fab5212424431d89ba5207ce9695c177fb4ac43e36e4985a1fedc,PNG,320,192,False,False,1,Chop fixtures
+gradient05,images/gradient/05.png,gradient,synthetic,calibration,ba5f47967f8dc32e4f55a5e10fc39bb0c7a4b63af1880dbe8e04931fbcfdf29e,PNG,320,192,False,False,1,Chop fixtures
+gradient06,images/gradient/06.png,gradient,synthetic,calibration,9d0196de75b072532d8430d24ee204fd6ce04734727b59a65e31ace04a8a91e0,PNG,320,192,False,False,1,Chop fixtures
+gradient07,images/gradient/07.png,gradient,synthetic,validation,0608e790d313a9017debc7f6eb44af34d7c46a79116187e4d86e85744924294f,PNG,320,192,False,False,1,Chop fixtures
+gradient08,images/gradient/08.png,gradient,synthetic,validation,8d62ffec096fd96cd97f6079f7469e216a2b7b5c864b1fc089a7e84f3e0db329,PNG,320,192,False,False,1,Chop fixtures
+gradient09,images/gradient/09.png,gradient,synthetic,validation,7693d3df74e57d2c1c71f023efedf3a40ba94a6a38b27220a8d2ab0746d38f5b,PNG,320,192,False,False,1,Chop fixtures
+illustration00,images/illustration/00.png,illustration,synthetic,calibration,a4b7283e1f24ec8b863b79088b08cbdaa3bc8fd21198c842dbd6cbb2cc5baf31,PNG,320,192,False,False,1,Chop fixtures
+illustration01,images/illustration/01.png,illustration,synthetic,calibration,5d07951bc10cf2352abc1895e44a3ca993a7954ba8d04ab274abc1e061ed9a8f,PNG,320,192,False,True,1,Chop fixtures
+illustration02,images/illustration/02.png,illustration,synthetic,calibration,546494d5afb2c59cd0211b3e49100c83e461b7be17e810591b0eb933f3dce4f2,PNG,320,192,False,False,6,Chop fixtures
+illustration03,images/illustration/03.png,illustration,synthetic,calibration,5c585a0a5dded904ac0e208db532c4b01e23b4f54d1e7d37f02d91fa7b898829,PNG,320,192,False,False,1,Chop fixtures
+illustration04,images/illustration/04.png,illustration,synthetic,calibration,32d38fe5bc402004b1a94ca38b16b6f766d6da44bc7dc9ddd3987a91dbbabb8a,PNG,320,192,False,False,1,Chop fixtures
+illustration05,images/illustration/05.png,illustration,synthetic,calibration,18b1b2a925db94f5dec0069c68a4a780667ff7597adba3c2afdef329342c1931,PNG,320,192,False,False,1,Chop fixtures
+illustration06,images/illustration/06.png,illustration,synthetic,calibration,6bb7e8009f38457d44b1606d88c5fcc89dabb1b3f3245b0fe4e2c2f5060401a3,PNG,320,192,False,False,1,Chop fixtures
+illustration07,images/illustration/07.png,illustration,synthetic,validation,90c39314d42b5cc7776add679761d620cf5885dad0d68186e4e025cb4e8ffdad,PNG,320,192,False,False,1,Chop fixtures
+illustration08,images/illustration/08.png,illustration,synthetic,validation,888000a7da821b5ff3fb288bde716ebf79d8933a21247de4d29f701e82e8f390,PNG,320,192,False,False,1,Chop fixtures
+illustration09,images/illustration/09.png,illustration,synthetic,validation,8b1637d35e90d0c4ed6d427a7c9a9eb5c61d6443067397966693d97cc10db4c8,PNG,320,192,False,False,1,Chop fixtures
+photo00,images/photo/00.jpg,photo,sample,calibration,a25cb5e2106b313749c3013d22b301ba365c47469921b2acc626f2610321b90f,JPEG,256,256,False,False,1,astronaut.png upstream sample - local testing only
+photo01,images/photo/01.png,photo,sample,calibration,d7804a7a981d5c1e7dfd28622aa2830f253332e4525732fa96bfbc6ff9751edf,PNG,256,256,False,True,1,brick.png upstream sample - local testing only
+photo02,images/photo/02.jpg,photo,sample,calibration,bde211127f3fa5bcb2b0d01e65d44144ba0e1c46270a2681d3f2da64b6a1243f,JPEG,256,256,False,False,6,camera.png upstream sample - local testing only
+photo03,images/photo/03.png,photo,sample,calibration,abf9c2cd37c7646514abb3e2f4c40acb9e98a5568784c5656f8a39e6913a92c6,PNG,384,255,False,False,1,chelsea.png upstream sample - local testing only
+photo04,images/photo/04.jpg,photo,sample,calibration,4b5d345c4d10fc518a82adb06e351f4c668c5f6c9b81fc6bca19c2042b083119,JPEG,384,256,False,False,1,coffee.png upstream sample - local testing only
+photo05,images/photo/05.png,photo,sample,calibration,957150f35ec49f27b957cda002f5cae659e9ed9d0bf90d2c0658489106c85db0,PNG,324,256,False,False,1,coins.png upstream sample - local testing only
+photo06,images/photo/06.jpg,photo,sample,calibration,5c63d079ab796d7f1a3b34c963d9454d2e9c47f627d20b3dbbb4200698b9a2c5,JPEG,256,256,False,False,1,grass.png upstream sample - local testing only
+photo07,images/photo/07.png,photo,sample,calibration,9eec2e42c05d8eb123819009f38cf49f4fd644804912dfccc9e8b6e3d78f6988,PNG,256,256,False,False,1,gravel.png upstream sample - local testing only
+photo08,images/photo/08.jpg,photo,sample,calibration,250bb1add0727fedc92d9b466e70b731a1e29f7e65d20c67af6992ed6691fa56,JPEG,294,256,False,False,1,hubble_deep_field.jpg upstream sample - local testing only
+photo09,images/photo/09.png,photo,sample,calibration,2192b834d3cfa9d8f6567a1597443ddb2b3efbb70453d7a270622b27895ad03b,PNG,256,256,False,False,1,moon.png upstream sample - local testing only
+photo10,images/photo/10.jpg,photo,sample,calibration,80cf3ee84e910c5f4bf421155c928a6ba84da3dfadee06db7732636db4bf1920,JPEG,379,256,False,True,1,motorcycle_left.png upstream sample - local testing only
+photo11,images/photo/11.png,photo,sample,calibration,53179bf4158aedb04a57ae2c5e267b17cf891b29aab70795f86c6f4c84ca6ab7,PNG,384,256,False,False,6,rocket.jpg upstream sample - local testing only
+photo12,images/photo/12.jpg,photo,sample,calibration,3c66c0f01ad33a325c6954fc5065cc5b5128e8ee851b758d1b0d795ff2122e5d,JPEG,213,256,False,False,1,cell.png upstream sample - local testing only
+photo13,images/photo/13.webp,photo,sample,calibration,b1c9ed92952f33a0c8ea49697c7bf6a5238e0b1e9dbc2582323b67a750f54247,WEBP,341,256,False,False,2,13 upstream sample - local testing only
+photo14,images/photo/14.webp,photo,sample,validation,941d5a892082f6592f10dca06c44d0410ccad6a8431d2a662c4009c96d91105a,WEBP,256,256,False,False,3,14 upstream sample - local testing only
+photo15,images/photo/15.webp,photo,sample,validation,761657f9d45f6636ed7274516a5b3ff9910537f995c07b06c373db6252b9948b,WEBP,102,102,False,False,4,15 upstream sample - local testing only
+photo16,images/photo/16.webp,photo,sample,validation,6293d57c3f9012bc97d97fff34dc729c3c83cf65e330efc374073d607a558188,WEBP,256,256,False,False,5,16 upstream sample - local testing only
+photo17,images/photo/17.webp,photo,sample,validation,2ad1d53f58a9656d9a2d23ce31857949bbe142e624ae5668e0640107562cd70a,WEBP,384,147,False,False,6,17 upstream sample - local testing only
+photo18,images/photo/18.webp,photo,sample,validation,361d334a9b804ef1c603d105b17e048fc58e145d8f912765dda19db516d1403f,WEBP,384,191,False,False,7,18 upstream sample - local testing only
+photo19,images/photo/19.webp,photo,sample,validation,694cab22351526f874357f6261235ffeeaaf703efa580ed80d6842133182ca9b,WEBP,218,256,False,False,8,19 upstream sample - local testing only
+screen00,images/screen/00.png,screen,synthetic,calibration,7512fb9d638b107fbbc36e8a93e0cf48dd8e9d5f154c1704277194f18975da6d,PNG,320,192,False,False,1,Chop fixtures
+screen01,images/screen/01.png,screen,synthetic,calibration,e2397e4c9ff48f50df0ded00f5d428577fb1d7f9a54f1644a6eb397c96d0e2e8,PNG,320,192,False,True,1,Chop fixtures
+screen02,images/screen/02.png,screen,synthetic,calibration,707f0e88c991cf944e13eb38b4318f1648c5753fa30d263cd7fd13adf1738232,PNG,320,192,False,False,6,Chop fixtures
+screen03,images/screen/03.png,screen,synthetic,calibration,e59ffaaf89b837d38796c0e3126c552f429be4ea3311d368d8ba3b9d5e511fbe,PNG,320,192,False,False,1,Chop fixtures
+screen04,images/screen/04.png,screen,synthetic,calibration,334886be7a2e4c95e4c5cf82dbabbd1ea7cc459c69a7984ca58e3e7f68c519e9,PNG,320,192,False,False,1,Chop fixtures
+screen05,images/screen/05.png,screen,synthetic,calibration,8b5a4d687c73209f927be6aff4db0e8a910bdc840ba36fc29b5dd1484d1a80f5,PNG,320,192,False,False,1,Chop fixtures
+screen06,images/screen/06.png,screen,synthetic,calibration,8211effae1eb21c9d63d97281f55d98946731ae15a67bb1a2c7544d7c66bc1f4,PNG,320,192,False,False,1,Chop fixtures
+screen07,images/screen/07.png,screen,synthetic,validation,9481a6190c83608f0617eca41a9cc1b1626b59965f45c94073186436de80714a,PNG,320,192,False,False,1,Chop fixtures
+screen08,images/screen/08.png,screen,synthetic,validation,51de2b0b4230b35ecdd4d564268806815e8f712e3a76bb0d89b5868a009ca1e3,PNG,320,192,False,False,1,Chop fixtures
+screen09,images/screen/09.png,screen,synthetic,validation,f2606692bb0360372fa6d5fa9aa6e33d83b423ca41248e56686cbce1fe2a9cba,PNG,320,192,False,False,1,Chop fixtures

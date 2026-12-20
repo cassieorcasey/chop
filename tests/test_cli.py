@@ -148,7 +148,7 @@ def test_slice_version() -> None:
         [sys.executable, "-B", str(ENTRY_POINT), "--version"],
         capture_output=True, text=True, check=True, timeout=30,
     )
-    assert "Slice 0.2.1" in result.stdout
+    assert "Slice 1.0" in result.stdout
 
 
 def test_legacy_defaults_and_explicit_full_size(tmp_path: Path) -> None:

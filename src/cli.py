@@ -51,30 +51,82 @@ def _print_summary(report: BatchReport) -> None:
         f"Succeeded: {len(report.successes)} | Failed: {len(report.failures)} "
         f"| Skipped: {len(report.skipped)}"
     )
-    print(f"Size: {input_bytes / 1_000_000:.3f} MB -> {output_bytes / 1_000_000:.3f} MB")
+    print(
+        f"Size: {input_bytes / 1_000_000:.3f} MB -> {output_bytes / 1_000_000:.3f} MB"
+    )
     print(f"Savings: {saved_bytes / 1_000_000:.3f} MB ({report.saved_percent:.2f}%)")
     print(f"Duration: {report.elapsed_seconds:.2f} s")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Validate CLI options, run the batch and return an exit code."""
-    parser = argparse.ArgumentParser(description="Resize images and convert them to WebP.")
-    parser.add_argument("--version", action="version", version="Chop (Slice 0.2.1)")
-    parser.add_argument("-i", "--input", required=True, type=Path, help="source directory")
-    parser.add_argument("-o", "--output", type=Path, default=Path("output"), help="target directory")
-    parser.add_argument("--max-width", type=int, default=1920, help="maximum image width in pixels")
-    parser.add_argument("--quality", type=int, default=82, help="WebP quality (1-100)")
+    parser = argparse.ArgumentParser(
+        description="Resize images and convert them to WebP."
+    )
+    parser.add_argument("--version", action="version", version="Chop (Slice 1.0)")
+    parser.add_argument("source_dir", nargs="?", type=Path)
+    parser.add_argument("target_dir", nargs="?", type=Path)
+    parser.add_argument("-i", "--input", type=Path, help="source directory")
+    parser.add_argument(
+        "-o", "--output", type=Path, default=Path("output"), help="target directory"
+    )
+    parser.add_argument(
+        "--max-width", type=int, default=None, help="maximum image width in pixels"
+    )
+    parser.add_argument(
+        "--quality", type=int, default=None, help="WebP quality (1-100)"
+    )
     parser.add_argument("--watermark", help="transparent PNG path or text")
-    parser.add_argument("--opacity", type=float, default=0.35, help="watermark opacity (0-1)")
-    parser.add_argument("--workers", type=int, default=os.cpu_count() or 1, help="worker processes")
-    parser.add_argument("--dry-run", action="store_true", help="preview up to 50 mappings and totals")
+    parser.add_argument(
+        "--opacity", type=float, default=0.35, help="watermark opacity (0-1)"
+    )
+    parser.add_argument(
+        "--workers", type=int, default=os.cpu_count() or 1, help="worker processes"
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="preview up to 50 mappings and totals"
+    )
     parser.add_argument(
         "--existing",
         choices=get_args(ExistingPolicy),
         default="replace",
         help="policy for existing WebP files (default: replace)",
     )
+    parser.add_argument(
+        "--mode",
+        choices=["lossless", "visual"],
+        help="verified WebP (visual thresholds experimental)",
+    )
+    parser.add_argument("--effort", choices=["fast", "balanced", "max"])
+    parser.add_argument("--metadata", choices=["preserve", "strip"])
+    parser.add_argument("--if-not-smaller", choices=["keep", "skip"])
+    parser.add_argument("--report-json", type=Path)
     args = parser.parse_args(argv)
+    if args.source_dir:
+        if (
+            args.input
+            or not args.mode
+            or (args.target_dir and args.output != Path("output"))
+        ):
+            parser.error("use positional paths only with --mode and without -i/-o")
+        args.input = args.source_dir
+        if args.target_dir:
+            args.output = args.target_dir
+    if not args.input:
+        parser.error("--input is required")
+    if args.mode and args.quality is not None:
+        parser.error("--quality requires legacy mode")
+    if not args.mode and (args.effort or args.metadata or args.if_not_smaller):
+        parser.error("quality policies require --mode")
+    if args.mode:
+        try:
+            from . import quality
+        except ImportError:
+            parser.error("install requirements-quality.txt")
+        if args.mode == "visual":
+            print(
+                "Experimental visual thresholds, pending human review", file=sys.stderr
+            )
 
     try:
         input_dir = args.input.expanduser().resolve(strict=True)
@@ -88,23 +140,58 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.workers < 1:
             raise ValueError("--workers must be at least 1")
         options = ProcessingOptions(
-            max_width=args.max_width,
-            quality=args.quality,
+            max_width=(
+                args.max_width
+                if args.max_width is not None
+                else (16383 if args.mode else 1920)
+            ),
+            mode=args.mode or "legacy",
+            effort=args.effort or "balanced",
+            metadata=args.metadata or "preserve",
+            if_not_smaller=args.if_not_smaller or "skip",
+            quality=82 if args.quality is None else args.quality,
             watermark=_watermark_option(args.watermark),
             opacity=args.opacity,
         )
     except PermissionError as error:
         print(f"Batch error: {error}", file=sys.stderr)
         return 1
-    except (OSError, ValueError, RuntimeError, SyntaxError, Image.DecompressionBombError) as error:
+    except (
+        OSError,
+        ValueError,
+        RuntimeError,
+        SyntaxError,
+        Image.DecompressionBombError,
+    ) as error:
         parser.error(str(error))
 
     try:
+        if args.report_json:
+            path = args.report_json.expanduser().absolute()
+            if (
+                path.suffix.lower() != ".json"
+                or path.resolve() != path
+                or path.is_symlink()
+                or path.is_dir()
+                or path == output_dir
+                or path in output_dir.parents
+            ):
+                parser.error("invalid report path")
+            if any(
+                p.suffix.lower() == ".webp"
+                for p in path.parents
+                if p.is_relative_to(output_dir)
+            ):
+                parser.error("report conflicts with output")
         if args.dry_run:
-            plan = plan_batch(input_dir, output_dir, args.existing)
+            plan = plan_batch(input_dir, output_dir, args.existing, bool(args.mode))
             _print_plan(plan)
             return int(plan.conflict_count > 0)
         report = run_batch(input_dir, output_dir, options, args.workers, args.existing)
+        if args.report_json:
+            from .report import write_report
+
+            write_report(path, report, input_dir, options)
     except ValueError as error:
         parser.error(str(error))
     except (OSError, BrokenProcessPool) as error:

@@ -15,8 +15,19 @@ class ProcessingOptions:
     quality: int = 82
     watermark: Path | str | None = None
     opacity: float = 0.35
+    mode: str = "legacy"
+    effort: str = "balanced"
+    metadata: str = "preserve"
+    if_not_smaller: str = "skip"
 
     def __post_init__(self) -> None:
+        if (
+            self.mode not in ("legacy", "visual", "lossless")
+            or self.effort not in ("fast", "balanced", "max")
+            or self.metadata not in ("preserve", "strip")
+            or self.if_not_smaller not in ("skip", "keep")
+        ):
+            raise ValueError("invalid optimization policy")
         if self.max_width < 1:
             raise ValueError("max_width must be at least 1")
         if not 1 <= self.quality <= 100:
@@ -35,6 +46,9 @@ class ProcessingResult:
     output_bytes: int
     width: int
     height: int
+    attempts: tuple[dict, ...] = ()
+    transformed: bool = False
+    elapsed_seconds: float = 0.0
 
 
 def load_png_watermark(path: Path) -> Image.Image:
@@ -89,12 +103,18 @@ def _render_text(text: str) -> Image.Image:
     layer = Image.new("RGBA", (width, height))
     draw = ImageDraw.Draw(layer)
     draw.rounded_rectangle(
-        (0, 0, width - 1, height - 1), radius=4,
-        fill=(15, 23, 42, 72), outline=(255, 255, 255, 235), width=2,
+        (0, 0, width - 1, height - 1),
+        radius=4,
+        fill=(15, 23, 42, 72),
+        outline=(255, 255, 255, 235),
+        width=2,
     )
     draw.multiline_text(
-        (pad_x - left, pad_y - top), clean_text, font=font,
-        spacing=spacing, fill=(255, 255, 255, 255),
+        (pad_x - left, pad_y - top),
+        clean_text,
+        font=font,
+        spacing=spacing,
+        fill=(255, 255, 255, 255),
     )
     return layer
 
@@ -115,7 +135,9 @@ def _apply_watermark(
         (max(1, width * width_percent // 100), height - 2 * margin),
         Image.Resampling.LANCZOS,
     )
-    layer.putalpha(layer.getchannel("A").point([round(i * opacity) for i in range(256)]))
+    layer.putalpha(
+        layer.getchannel("A").point([round(i * opacity) for i in range(256)])
+    )
     position = (width - margin - layer.width, height - margin - layer.height)
     canvas.alpha_composite(layer, position)
     return canvas
@@ -130,6 +152,11 @@ def process_image(
     if source.resolve() == destination.resolve():
         raise ValueError("source and destination must be different files")
 
+    if options.mode != "legacy":
+        from .optimizer import optimize
+
+        return optimize(source, destination, options)
+
     input_bytes = source.stat().st_size
     with Image.open(source) as original:
         image = ImageOps.exif_transpose(original)
@@ -141,7 +168,9 @@ def process_image(
             if has_alpha or image.mode in {"P", "1"} or image.mode.startswith("I;16"):
                 image = image.convert("RGBA" if has_alpha else "RGB")
             new_height = max(1, height * options.max_width // width)
-            image = image.resize((options.max_width, new_height), Image.Resampling.LANCZOS)
+            image = image.resize(
+                (options.max_width, new_height), Image.Resampling.LANCZOS
+            )
 
         if options.watermark is not None and options.opacity > 0:
             image = _apply_watermark(image, options.watermark, options.opacity)
