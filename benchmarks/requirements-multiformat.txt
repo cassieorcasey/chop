@@ -1,0 +1,7 @@
+Pillow==13.0.0
+numpy==2.4.6
+scikit-image==0.26.0
+matplotlib==3.11.0
+psutil==7.2.2
+pytest==9.0.3
+tqdm==4.68.2

@@ -6,17 +6,26 @@ from unittest.mock import patch
 
 import pytest
 from PIL import Image
-
-from src import batch
 from src.batch import plan_batch
 from src.cli import main
+
+from src import batch
 
 ENTRY_POINT = Path(__file__).resolve().parents[1] / "main.py"
 
 
 def _run(source: Path, output: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-B", str(ENTRY_POINT), "-i", str(source), "-o", str(output), *args],
+        [
+            sys.executable,
+            "-B",
+            str(ENTRY_POINT),
+            "-i",
+            str(source),
+            "-o",
+            str(output),
+            *args,
+        ],
         capture_output=True,
         text=True,
         timeout=60,
@@ -38,7 +47,9 @@ def test_preview_matches_real_batch(tmp_path: Path) -> None:
         f"{job.destination.relative_to(output).as_posix()}"
         for job in plan.jobs
     ]
-    assert preview.stdout.splitlines() == expected + ["Planned: 2 | Skipped: 0 | Conflicts: 0"]
+    assert preview.stdout.splitlines() == expected + [
+        "Planned: 2 | Skipped: 0 | Conflicts: 0"
+    ]
     assert {path: path.stat().st_mtime_ns for path in tmp_path.rglob("*")} == before
 
     result = _run(source, output, "--workers", "2")
@@ -76,7 +87,10 @@ def test_existing_policy(tmp_path: Path, policy: str, label: str, code: int) -> 
             assert image.format == "WEBP"
         assert "Succeeded: 1" in result.stdout
     else:
-        assert (target.read_bytes(), target.stat().st_mtime_ns) == (b"previous", old_time)
+        assert (target.read_bytes(), target.stat().st_mtime_ns) == (
+            b"previous",
+            old_time,
+        )
         assert "Savings: 0.000 MB (0.00%)" in result.stdout
         if policy == "skip":
             assert "Succeeded: 0 | Failed: 0 | Skipped: 1" in result.stdout
@@ -106,11 +120,16 @@ def test_skip_does_not_hide_collisions(tmp_path: Path, dry_run: bool) -> None:
         assert "Failed: 2 | Skipped: 0" in result.stdout
 
 
-def test_preview_never_executes_or_writes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_preview_never_executes_or_writes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     output = tmp_path / "output"
     for index in range(52):
         (tmp_path / f"{index:02}.png").touch()
-    with patch.object(batch, "ProcessPoolExecutor") as pool, patch.object(Path, "mkdir") as mkdir:
+    with (
+        patch.object(batch, "ProcessPoolExecutor") as pool,
+        patch.object(Path, "mkdir") as mkdir,
+    ):
         assert main(["-i", str(tmp_path), "-o", str(output), "--dry-run"]) == 0
         pool.assert_not_called()
         mkdir.assert_not_called()
@@ -140,15 +159,20 @@ def test_mixed_batch_continues_after_decode_error(tmp_path: Path) -> None:
     assert "broken.jpg" in result.stderr
     assert (output / "album" / "valid.webp").is_file()
     assert not (output / "album" / "broken.webp").exists()
-    assert {path: sha256(path.read_bytes()).digest() for path in folder.iterdir()} == checksums
+    assert {
+        path: sha256(path.read_bytes()).digest() for path in folder.iterdir()
+    } == checksums
 
 
 def test_slice_version() -> None:
     result = subprocess.run(
         [sys.executable, "-B", str(ENTRY_POINT), "--version"],
-        capture_output=True, text=True, check=True, timeout=30,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
     )
-    assert "Slice 1.0" in result.stdout
+    assert result.stdout.strip() == "Chop (Slice 2.0-beta.1)"
 
 
 def test_legacy_defaults_and_explicit_full_size(tmp_path: Path) -> None:

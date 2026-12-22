@@ -1,27 +1,47 @@
-"""Single-worker, journaled WebP measurements."""
+"""Single-worker, journaled static codec measurements."""
 
-import argparse, csv, json, hashlib, platform, random, subprocess, threading, sys
-from pathlib import Path
+import argparse
+import csv
+import hashlib
+import json
+import platform
+import random
+import subprocess
+import sys
+import threading
 from dataclasses import asdict
 from datetime import datetime, timezone
 from importlib.metadata import version
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter_ns
 from typing import Any
+
 import psutil
 from PIL import Image, features
+from src.codecs import REGISTRY, probe
+from src.codecs.base import CandidateConfig, opaque
 from src.encoder import (
     EncoderConfig,
     ReferenceImage,
-    load_reference,
-    encode_webp,
     decode,
+    encode_webp,
+    load_reference,
 )
-from src.quality import QualityThresholds, QualityResult, evaluate
+from src.quality import QualityResult, QualityThresholds, evaluate
+
+from .matrix import matrix
 
 ROOT = Path(__file__).parent
 Row = dict[str, Any]
-ERRORS = (ValueError, OSError, SyntaxError, OverflowError, Image.DecompressionBombError)
+ERRORS = (
+    RuntimeError,
+    ValueError,
+    OSError,
+    SyntaxError,
+    OverflowError,
+    Image.DecompressionBombError,
+)
 
 
 def digest(path: Path) -> str:
@@ -34,7 +54,13 @@ def save(path: Path, data: Any) -> None:
     tmp.replace(path)
 
 
-def grid(cfg: Row, smoke: bool) -> dict[str, EncoderConfig]:
+def grid(
+    cfg: Row, smoke: bool, codec: str = "all"
+) -> dict[str, EncoderConfig | CandidateConfig]:
+    if cfg["schema_version"] == 2:
+        return matrix(cfg, smoke, codec)
+    if codec not in ("webp", "all"):
+        raise ValueError("use config-multiformat.json")
     profiles = {}
     for family in ("lossy", "lossless"):
         g = cfg[family]
@@ -42,7 +68,7 @@ def grid(cfg: Row, smoke: bool) -> dict[str, EncoderConfig]:
             raise ValueError("invalid encoder flags")
         for q in g["quality"]:
             for m in g["method"]:
-                if type(q) != int or type(m) != int:
+                if type(q) is not int or type(m) is not int:
                     raise ValueError("invalid grid")
                 profiles[f"{family}-{q}-{m}"] = EncoderConfig(
                     family == "lossless", q, m
@@ -70,7 +96,10 @@ def check_codec(folder: Path) -> None:
 
 
 def measure(
-    ref: ReferenceImage, profile: EncoderConfig, path: Path, limits: QualityThresholds
+    ref: ReferenceImage,
+    profile: EncoderConfig | CandidateConfig,
+    path: Path,
+    limits: QualityThresholds,
 ) -> Row:
     row = dict(
         **asdict(profile),
@@ -83,15 +112,48 @@ def measure(
         evaluation_ms=None,
         **asdict(QualityResult(False, False, False, False, False, "encode_failed")),
     )
+    codec = None
+    if isinstance(profile, CandidateConfig):
+        codec = REGISTRY[profile.format_id]
+        path = path.with_suffix(codec.extension)
+        row.update(
+            params=json.dumps(asdict(profile.params), sort_keys=True),
+            lossless=profile.lossless,
+            external=None,
+        )
+        if (
+            not probe(profile.format_id).available
+            or profile.format_id == "jpeg"
+            and not opaque(ref.raster)
+        ):
+            row.update(
+                status="not_applicable",
+                reason_code="codec_unavailable"
+                if not probe(profile.format_id).available
+                else "codec_incompatible",
+            )
+            return row
     try:
+        if codec and codec.format_id == "jxl":
+            path.unlink(missing_ok=True)
         start = perf_counter_ns()
-        row["output_bytes"] = encode_webp(ref, profile, path)
+        row["output_bytes"] = (
+            codec.encode(ref, profile, path)
+            if codec
+            else encode_webp(ref, profile, path)
+        )
         middle = perf_counter_ns()
         row.update(encode_ms=(middle - start) / 1e6, reason_code="decode_failed")
-        im = decode(path)
+        im = codec.decode(path) if codec else decode(path)
         end = perf_counter_ns()
         row.update(decode_ms=(end - middle) / 1e6, reason_code="evaluation_failed")
-        result = evaluate(ref, im, "lossless" if profile.lossless else "visual", limits)
+        result = evaluate(
+            ref,
+            im,
+            "lossless" if profile.lossless else "visual",
+            limits,
+            codec.format_id if codec else None,
+        )
         row.update(
             asdict(result),
             evaluation_ms=(perf_counter_ns() - end) / 1e6,
@@ -101,6 +163,10 @@ def measure(
         row.update(status="error")
         if isinstance(e, OSError) and e.errno:
             row["reason_code"] = "write_failed"
+        if isinstance(e, TimeoutError):
+            row["reason_code"] = str(e)
+    if codec and codec.format_id == "jxl":
+        row.update(external=json.dumps(codec.log))
     return row
 
 
@@ -118,13 +184,13 @@ def monitor(stop: threading.Event, state: Row, interval: int) -> None:
 
 def validate(args: argparse.Namespace, cfg: Row, t: Row) -> list[Row]:
     if (
-        cfg["schema_version"] != 1
+        cfg["schema_version"] not in (1, 2)
         or cfg["workers"] != 1
-        or cfg["resize"] is not None
-        or cfg["watermark"] is not None
+        or cfg.get("resize") is not None
+        or cfg.get("watermark") is not None
         or cfg["metadata_policy"] != "preserve"
         or any(
-            type(cfg[k]) != int or cfg[k] < 1
+            type(cfg[k]) is not int or cfg[k] < 1
             for k in ("repetitions", "max_pixels", "sample_ms", "warmups")
         )
     ):
@@ -181,7 +247,7 @@ def execute(
     cfg: Row,
     t: Row,
     rows: list[Row],
-    profiles: dict[str, EncoderConfig],
+    profiles: dict[str, EncoderConfig | CandidateConfig],
 ) -> int:
     limits = QualityThresholds(**{k: t[k] for k in asdict(QualityThresholds())})
     if not (
@@ -201,13 +267,15 @@ def execute(
     except (OSError, subprocess.CalledProcessError):
         commit = None
     state = dict(
-        schema_version=1,
+        schema_version=cfg["schema_version"],
+        codec=args.codec,
+        backends={n: asdict(probe(n)) for n in cfg.get("codecs", {})},
         run_id=out.name,
         time=datetime.now(timezone.utc).isoformat(),
         commit=commit,
         code_sha256={
             str(p.relative_to(ROOT.parent).as_posix()): digest(p)
-            for folder in (ROOT, ROOT.parent / "src")
+            for folder in (ROOT, ROOT.parent / "src", ROOT.parent / "src" / "codecs")
             for p in sorted(folder.glob("*.py"))
         },
         python=sys.version,
@@ -217,7 +285,15 @@ def execute(
         libwebp=features.version("webp"),
         versions={
             x: version(x)
-            for x in "Pillow numpy scikit-image psutil matplotlib tqdm pytest".split()
+            for x in [
+                "Pillow",
+                "numpy",
+                "scikit-image",
+                "psutil",
+                "matplotlib",
+                "tqdm",
+                "pytest",
+            ]
         },
         config=cfg,
         thresholds=t,
@@ -240,11 +316,15 @@ def execute(
     thread.start()
     start = perf_counter_ns()
     try:
-        with TemporaryDirectory(dir=out) as tmp, (out / "candidates.csv").open(
-            "w", newline="", encoding="utf8"
-        ) as log:
+        with (
+            TemporaryDirectory(dir=out) as tmp,
+            (out / "candidates.csv").open("w", newline="", encoding="utf8") as log,
+        ):
             folder = Path(tmp)
-            check_codec(folder)
+            if cfg["schema_version"] == 1:
+                check_codec(folder)
+            elif not any(probe(p.format_id).available for p in profiles.values()):
+                state["errors"].append(["codec_unavailable"])
             target = folder / "candidate.webp"
             writer = None
             warmed = False
@@ -273,7 +353,26 @@ def execute(
                     for profile in profiles.values():
                         for _ in range(cfg["warmups"]):
                             try:
-                                encode_webp(ref, profile, target)
+                                if isinstance(profile, CandidateConfig):
+                                    if not probe(profile.format_id).available:
+                                        continue
+                                    adapter = REGISTRY[profile.format_id]
+                                    warm = ref
+                                    if profile.format_id == "jpeg" and not opaque(
+                                        ref.raster
+                                    ):
+                                        warm = ReferenceImage(
+                                            ref.path,
+                                            ref.input_bytes,
+                                            ref.raster.convert("RGB"),
+                                            ref.metadata,
+                                            ref.orientation,
+                                        )
+                                    warm_path = target.with_suffix(adapter.extension)
+                                    warm_path.unlink(missing_ok=True)
+                                    adapter.encode(warm, profile, warm_path)
+                                else:
+                                    encode_webp(ref, profile, target)
                             except ERRORS:
                                 state["errors"].append(
                                     [item["image_id"], "warmup", "encode_failed"]
@@ -303,6 +402,14 @@ def execute(
                             )
                         else:
                             result = measure(ref, profiles[key], target, limits)
+                        if ref is None and isinstance(profiles[key], CandidateConfig):
+                            result.update(
+                                external=None,
+                                lossless=profiles[key].lossless,
+                                params=json.dumps(
+                                    asdict(profiles[key].params), sort_keys=True
+                                ),
+                            )
                         row = dict(
                             run_id=out.name,
                             image_id=item["image_id"],
@@ -339,6 +446,11 @@ def execute(
                                     "quality_metric_unavailable",
                                 )
                                 and key != "legacy"
+                                and row["status"] != "not_applicable"
+                                and not (
+                                    row["reason_code"] == "alpha_mismatch"
+                                    and key.startswith(("avif-visual", "jxl-visual"))
+                                )
                             )
                         ):
                             state["errors"].append(
@@ -382,12 +494,13 @@ def main() -> int:
     p.add_argument(
         "--split", choices=["calibration", "validation"], default="calibration"
     )
+    p.add_argument("--codec", choices=["all", *REGISTRY], default="all")
     p.add_argument("--smoke", action="store_true")
     args = p.parse_args()
     try:
         cfg = json.loads(args.config.read_bytes())
         t = json.loads(args.thresholds.read_bytes())
-        profiles = grid(cfg, args.smoke)
+        profiles = grid(cfg, args.smoke, args.codec)
         rows = validate(args, cfg, t)
         return execute(args, cfg, t, rows, profiles)
     except (KeyError, TypeError, ValueError, FileNotFoundError) as e:

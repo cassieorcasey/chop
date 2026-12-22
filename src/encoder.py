@@ -1,8 +1,9 @@
-"""Static WebP reference and encoding contract."""
+"""Static reference loading and Slice 1.0 WebP compatibility."""
 
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass
 from io import BytesIO
 from pathlib import Path
+
 from PIL import Image, ImageCms, ImageOps
 
 
@@ -16,7 +17,11 @@ class EncoderConfig:
 
     def __post_init__(self) -> None:
         if not (
-            0 <= self.quality <= 100
+            type(self.lossless) is bool
+            and type(self.exact) is bool
+            and type(self.method) is int
+            and type(self.quality) is int
+            and 0 <= self.quality <= 100
             and 0 <= self.method <= 6
             and self.alpha_quality == 100
             and (self.exact or not self.lossless)

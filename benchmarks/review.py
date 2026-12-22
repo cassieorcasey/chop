@@ -1,11 +1,19 @@
 """Prepare anonymous comparisons or lock manually reviewed thresholds."""
 
-import argparse, csv, json, random, ast
+import argparse
+import ast
+import csv
+import json
+import random
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
 from PIL import Image
-from .run import ROOT, Row, grid, digest, save
-from src.encoder import load_reference, encode_webp, decode, srgb
+from src.codecs import REGISTRY
+from src.codecs.base import CandidateConfig
+from src.encoder import decode, encode_webp, load_reference, srgb
+
+from .run import ROOT, Row, digest, grid, save
 
 
 def read(path: Path) -> list[Row]:
@@ -40,7 +48,7 @@ def prepare(run: Path, manifest: Path, lock: Path | None) -> None:
     if state["status"] != "completed" or state["manifest_sha256"] != digest(manifest):
         raise ValueError("run/manifest mismatch")
     samples = {r["image_id"]: r for r in read(manifest)}
-    profiles = grid(state["config"], state["smoke"])
+    profiles = grid(state["config"], state["smoke"], state.get("codec", "all"))
     records = {
         (r["image_id"], r["candidate_id"]): r for r in read(run / "candidates.csv")
     }
@@ -89,11 +97,12 @@ def prepare(run: Path, manifest: Path, lock: Path | None) -> None:
         return
     folder.mkdir()
     rng = random.Random(state["config"]["seed"])
-    with TemporaryDirectory(dir=run) as tmp, (folder / "labels.csv").open(
-        "w", encoding="utf8", newline=""
-    ) as f:
+    with (
+        TemporaryDirectory(dir=run) as tmp,
+        (folder / "labels.csv").open("w", encoding="utf8", newline="") as f,
+    ):
         writer = csv.writer(f)
-        writer.writerow("blind_id reviewer location artifact status".split())
+        writer.writerow(["blind_id", "reviewer", "location", "artifact", "status"])
         for row in review:
             i, k, blind = row["image_id"], row["candidate_id"], row["blind_id"]
             src = manifest.parent / samples[i]["path"]
@@ -102,10 +111,27 @@ def prepare(run: Path, manifest: Path, lock: Path | None) -> None:
             ref = load_reference(src)
             dest = Path(tmp) / "review.webp"
             record = records[i, k]
-            if encode_webp(ref, profiles[k], dest) != int(record["output_bytes"]):
+            profile = profiles[k]
+            adapter = (
+                REGISTRY[profile.format_id]
+                if isinstance(profile, CandidateConfig)
+                else None
+            )
+            if adapter:
+                dest = dest.with_suffix(adapter.extension)
+            dest.unlink(missing_ok=True)
+            size = (
+                adapter.encode(ref, profile, dest)
+                if adapter
+                else encode_webp(ref, profile, dest)
+            )
+            if size != int(record["output_bytes"]):
                 raise ValueError("unstable encoding")
             x, y, _ = ast.literal_eval(record["worst_tile"] or "(0,0,0)")
-            pair = [display(ref.raster), display(decode(dest))]
+            pair = [
+                display(ref.raster),
+                display(adapter.decode(dest).raster if adapter else decode(dest)),
+            ]
             rng.shuffle(pair)
             sheet(*pair, max(0, x - 96), max(0, y - 96)).save(folder / (blind + ".png"))
             writer.writerow([blind, "", "", "", ""])

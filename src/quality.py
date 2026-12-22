@@ -2,9 +2,12 @@
 
 from dataclasses import dataclass
 from pathlib import Path
+
 import numpy as np
 from PIL import Image
-from skimage.metrics import structural_similarity, peak_signal_noise_ratio
+from skimage.metrics import peak_signal_noise_ratio, structural_similarity
+
+from .codecs.base import DecodedCandidate
 from .encoder import ReferenceImage, decode, srgb
 
 
@@ -46,12 +49,22 @@ def composite(im: Image.Image, bg: int) -> np.ndarray:
     return np.asarray(rgb)
 
 
+DEFAULT_THRESHOLDS = QualityThresholds()
+
+
 def evaluate(
     ref: ReferenceImage,
-    candidate: Path | Image.Image,
+    candidate: Path | Image.Image | DecodedCandidate,
     mode: str,
-    thresholds: QualityThresholds = QualityThresholds(),
+    thresholds: QualityThresholds = DEFAULT_THRESHOLDS,
+    expected_format: str | None = None,
 ) -> QualityResult:
+    if isinstance(candidate, DecodedCandidate):
+        if candidate.frames != 1 or (
+            expected_format and candidate.format_id != expected_format
+        ):
+            return QualityResult(False, False, False, False, False, "format_mismatch")
+        candidate = candidate.raster
     a = ref.raster
     b = decode(candidate) if isinstance(candidate, Path) else candidate
     dims = a.size == b.size
@@ -84,7 +97,7 @@ def evaluate(
     scores = []
     noise = []
     tiles = []
-    for bg in ([0, 255] if a.mode == "RGBA" else [0]):
+    for bg in [0, 255] if a.mode == "RGBA" else [0]:
         u, v = composite(a, bg), composite(b, bg)
         if np.array_equal(u, v):
             scores.append(1.0)
@@ -120,5 +133,5 @@ def evaluate(
         inf,
         local,
         float(np.percentile([t[0] for t in tiles], 5)),
-        pos
+        pos,
     )

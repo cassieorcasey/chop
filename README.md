@@ -1,4 +1,14 @@
-# Chop · Slice 1.0
+# Chop · Slice 2.0-beta.1
+
+Prarilis untuk pengujian teknis. [Slice 1.0](https://github.com/cassieorcasey/chop/releases/tag/v1.0.0) tetap menjadi rilis stabil. Validasi visual independen dan pengujian JPEG XL dengan binary asli masih tertunda.
+
+## Pengembangan multi-format
+
+[Instalasi, format output, strategi auto dan migrasi JSON](MULTIFORMAT.md) · [Hasil pengujian teknis](benchmarks/MULTIFORMAT.md)
+
+Jalankan `python main.py --list-formats` untuk memeriksa dukungan JPEG, PNG, WebP, AVIF dan JPEG XL pada mesin ini. Gunakan `--mode lossless --format auto` untuk memilih keluaran yang lolos verifikasi piksel. Mode visual dan strategi adaptive masih eksperimental.
+
+## Rilis sebelumnya
 
 [Slice 1.0 - instalasi, mode kualitas, benchmark dan batas validasi](SLICE-1.0.md)
 

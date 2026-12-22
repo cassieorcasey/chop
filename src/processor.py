@@ -19,6 +19,10 @@ class ProcessingOptions:
     effort: str = "balanced"
     metadata: str = "preserve"
     if_not_smaller: str = "skip"
+    requested_format: str = "webp"
+    compatibility: str = "universal"
+    strategy: str = "exhaustive"
+    active_codecs: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if (
@@ -28,6 +32,21 @@ class ProcessingOptions:
             or self.if_not_smaller not in ("skip", "keep")
         ):
             raise ValueError("invalid optimization policy")
+        if (
+            self.requested_format not in ("webp", "png", "jpeg", "avif", "jxl", "auto")
+            or self.strategy not in ("adaptive", "exhaustive")
+            or self.compatibility not in ("universal", "web", "archive")
+        ):
+            raise ValueError("invalid format policy")
+        if (
+            self.mode == "legacy"
+            and self.requested_format != "webp"
+            or self.mode == "lossless"
+            and self.requested_format in ("jpeg", "avif")
+            or self.strategy == "adaptive"
+            and self.requested_format != "auto"
+        ):
+            raise ValueError("codec_incompatible")
         if self.max_width < 1:
             raise ValueError("max_width must be at least 1")
         if not 1 <= self.quality <= 100:
@@ -49,6 +68,8 @@ class ProcessingResult:
     attempts: tuple[dict, ...] = ()
     transformed: bool = False
     elapsed_seconds: float = 0.0
+    format_id: str = "webp"
+    search: dict | None = None
 
 
 def load_png_watermark(path: Path) -> Image.Image:
@@ -147,8 +168,13 @@ def process_image(
     source: Path, destination: Path, options: ProcessingOptions
 ) -> ProcessingResult:
     """Normalize, resize, watermark and write one image as WebP."""
-    if destination.suffix.lower() != ".webp":
-        raise ValueError("destination must have a .webp extension")
+    from .codecs import REGISTRY
+
+    if (
+        options.requested_format != "auto"
+        and destination.suffix.lower() != REGISTRY[options.requested_format].extension
+    ):
+        raise ValueError("destination must match requested format")
     if source.resolve() == destination.resolve():
         raise ValueError("source and destination must be different files")
 

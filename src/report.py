@@ -1,15 +1,65 @@
-"""Atomic batch reports."""
+"""Atomic schema 2 reports based on reserved paths and actual outputs."""
 
 import json
+from collections import Counter
+from dataclasses import asdict
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from .batch import BatchReport
-from .processor import ProcessingOptions
+
+from . import VERSION
+from .batch import BatchReport, PlannedItem, ProcessingFailure
+from .codecs import PROFILES, REGISTRY, probe
+from .processor import ProcessingOptions, ProcessingResult
+
+
+def reason(
+    item: ProcessingResult | ProcessingFailure | PlannedItem, conflicts: set[Path]
+) -> str:
+    if isinstance(item, ProcessingResult):
+        return "ok"
+    if isinstance(item, PlannedItem):
+        return "not_smaller" if item.reason == "not_smaller" else "target_exists"
+    msg = item.message
+    if msg.startswith("codec_unavailable:"):
+        return "codec_unavailable"
+    if "target already exists" in msg:
+        return "target_exists"
+    if item.source in conflicts:
+        return "target_conflict"
+    for code in (
+        "unsupported_input",
+        "unsupported_metadata",
+        "quality_unmet",
+        "resource_limit",
+        "encode_failed",
+        "verification_failed",
+        "write_failed",
+        "codec_incompatible",
+        "codec_unavailable",
+        "target_conflict",
+        "encode_timeout",
+        "decode_timeout",
+        "format_mismatch",
+    ):
+        if msg.endswith(code):
+            return code
+    if msg.startswith(("PermissionError", "FileExistsError", "NotADirectoryError")):
+        return "write_failed"
+    return "decode_failed"
 
 
 def write_report(
     path: Path, report: BatchReport, source: Path, options: ProcessingOptions
 ) -> None:
+    plan = report.plan
+    if not plan:
+        raise ValueError("missing plan")
+
+    def relative(p: Path) -> str:
+        return p.relative_to(plan.output_dir).as_posix()
+
+    by_path = {job.source: job for job in plan.items}
+    conflicts = {item.source for item in report.conflicts}
     items = []
     for status, group in (
         ("success", report.successes),
@@ -17,61 +67,95 @@ def write_report(
         ("failed", report.failures),
     ):
         for item in group:
-            relative = item.source.relative_to(source)
-            reason = getattr(item, "reason", getattr(item, "message", ""))
-            code = "ok"
-            if status == "skipped":
-                code = "not_smaller" if reason == "not_smaller" else "target_exists"
-            if status == "failed":
-                code = (
-                    "target_conflict"
-                    if any(x.source == item.source for x in report.conflicts)
-                    else "decode_failed"
-                )
-                for value in (
-                    "unsupported_input",
-                    "unsupported_metadata",
-                    "quality_unmet",
-                    "resource_limit",
-                    "encode_failed",
-                    "verification_failed",
-                    "write_failed",
-                ):
-                    if reason.endswith(value):
-                        code = value
-                if reason.startswith(
-                    ("PermissionError", "FileExistsError", "NotADirectoryError")
-                ):
-                    code = "write_failed"
+            job = by_path[item.source]
+            info = item.search or {}
+            chosen = next((a for a in item.attempts if a.get("selected")), None)
+            name = chosen["format_id"] if chosen else getattr(item, "format_id", None)
+            dest = (
+                item.destination
+                if isinstance(item, ProcessingResult)
+                else job.destination
+                if options.requested_format != "auto"
+                else None
+            )
             try:
                 size = item.source.stat().st_size
             except OSError:
                 size = None
             items.append(
                 dict(
-                    source=relative.as_posix(),
-                    destination=relative.with_suffix(".webp").as_posix(),
+                    source=item.source.relative_to(source).as_posix(),
+                    destination=relative(dest) if dest else None,
                     status=status,
-                    reason_code=code,
+                    reason_code=reason(item, conflicts),
                     input_bytes=getattr(item, "input_bytes", size),
+                    output_bytes=getattr(item, "output_bytes", None),
                     elapsed_seconds=item.elapsed_seconds,
                     mode=options.mode,
-                    attempt_count=len(item.attempts),
-                    selected=next(
-                        (a for a in item.attempts if a.get("selected")), None
-                    ),
-                    output_bytes=getattr(item, "output_bytes", None),
                     transformed=getattr(item, "transformed", None),
+                    requested_format=options.requested_format,
+                    compatibility=options.compatibility,
+                    possible_destinations=[relative(p) for p in job.targets],
+                    existing_alternatives=[
+                        relative(p) for p in job.targets if p != dest and p.is_file()
+                    ],
+                    format_id=name,
+                    extension=REGISTRY[name].extension if name else None,
+                    selected_coding_mode=chosen["mode"]
+                    if chosen
+                    else "legacy"
+                    if name
+                    else None,
+                    attempt_count=len(item.attempts),
+                    candidate_count=len(item.attempts),
+                    candidate_budget=info.get("candidate_budget", 0),
+                    selected=chosen,
                     attempts=item.attempts,
+                    strategy=options.strategy,
+                    features=info.get("features"),
+                    stop_reason=info.get("stop_reason"),
+                    skipped_candidates=info.get("skipped_candidates", []),
+                    skipped_codecs={
+                        **(report.skipped_codecs or {}),
+                        **info.get("skipped_codecs", {}),
+                    },
+                    verification_ms=info.get("verification_ms"),
                 )
             )
+    thresholds_version = profile_version = None
+    if options.mode != "legacy":
+        from .quality import QualityThresholds
+        from .search import PROFILE
+
+        thresholds_version = QualityThresholds().version
+        profile_version = (
+            PROFILE["version"] if options.requested_format == "auto" else "manual-1"
+        )
     data = dict(
         counts={
             s: sum(r["status"] == s for r in items)
             for s in ("success", "skipped", "failed")
         },
-        schema_version=1,
-        version="Slice 1.0",
+        schema_version=2,
+        version=VERSION,
+        requested_format=options.requested_format,
+        compatibility=options.compatibility,
+        strategy=options.strategy,
+        codec_availability={
+            n: asdict(
+                probe(
+                    n,
+                    n == options.requested_format
+                    or options.requested_format == "auto"
+                    and n in PROFILES[options.compatibility],
+                )
+            )
+            for n in REGISTRY
+        },
+        skipped_codecs=report.skipped_codecs,
+        formats=dict(Counter(item.format_id for item in report.successes)),
+        thresholds_version=thresholds_version,
+        profile_version=profile_version,
         mode=options.mode,
         effort=options.effort,
         metadata=options.metadata,

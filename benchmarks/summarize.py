@@ -1,9 +1,15 @@
 """Aggregate paired samples without counting repetitions as separate images."""
 
-import argparse, csv, json, statistics, os
+import argparse
+import csv
+import json
+import os
+import statistics
+from collections import Counter, defaultdict
 from pathlib import Path
-from collections import defaultdict, Counter
+
 import numpy as np
+
 from .run import Row, save
 
 
@@ -39,6 +45,10 @@ def summarize(run: Path) -> None:
     state = json.loads((run / "run.json").read_bytes())
     with (run / "candidates.csv").open(encoding="utf8") as f:
         rows = list(csv.DictReader(f))
+    if state["schema_version"] == 2:
+        from .comparison import compare
+
+        return compare(run, state, rows)
     groups = defaultdict(list)
     for r in rows:
         groups[r["image_id"], r["candidate_id"]].append(r)
@@ -57,7 +67,7 @@ def summarize(run: Path) -> None:
         if (
             len(batch) != (1 if state["smoke"] else state["config"]["repetitions"])
             or len({(s["output_bytes"], s["reason_code"]) for s in batch}) != 1
-            or r["status"] == "error"
+            or r["status"] in ("error", "not_applicable")
         ):
             continue
         n = int(r["output_bytes"])
@@ -138,7 +148,15 @@ def summarize(run: Path) -> None:
         with path.open("w", newline="", encoding="utf8") as f:
             w = csv.writer(f)
             w.writerow(
-                "blind_id image_id candidate_id reviewer location artifact status".split()
+                [
+                    "blind_id",
+                    "image_id",
+                    "candidate_id",
+                    "reviewer",
+                    "location",
+                    "artifact",
+                    "status",
+                ]
             )
             for j, (i, k) in enumerate(review):
                 w.writerow([f"B{j:04}", i, k, "", "", "", ""])
@@ -169,9 +187,12 @@ def summarize(run: Path) -> None:
         "# Slice 1.0 · " + state["split"],
         "",
         "Review " + str(dict(labels)),
-        f"Offline balanced vs fixed Q90 M4 on {len(paired)} pairs: {round(saving,2) if saving is not None else 'unavailable'}% savings. Times below cover only the winning encode.",
+        f"Offline balanced vs fixed Q90 M4 on {len(paired)} pairs: "
+        f"{round(saving, 2) if saving is not None else 'unavailable'}% savings. "
+        "Times below cover only the winning encode.",
         "",
-        "Legacy = Q82 M6 with matched metadata. Savings in %, times in ms. Paired comparisons require both gates.",
+        "Legacy = Q82 M6 with matched metadata. Savings in %, times in ms. "
+        "Paired comparisons require both gates.",
         "",
         "|Group|Mode|Valid/N|Savings|Practical|Pairs|vs legacy|Median|p95|",
         "|---|---|---|---|---|---|---|---|---|",
